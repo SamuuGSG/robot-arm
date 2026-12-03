@@ -3,85 +3,722 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Handschrift-Pad</title>
+  <title>Handschrift-Studio & Roboter-Sätze</title>
   <style>
-    body { font-family: sans-serif; margin: 16px; }
-    canvas {
-      border: 2px solid #333;
-      border-radius: 8px;
-      width: 100%;
-      max-width: 900px;
-      height: 420px;
-      touch-action: none; /* verhindert Scrollen/Zoomen beim Schreiben */
-      background: #fff;
+    :root {
+      --bg: #0f131a;
+      --panel: #181e29;
+      --panel-2: #202836;
+      --border: #2f3a4e;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #3b82f6;
+      --ok: #22c55e;
+      --canvas-bg: #ffffff;
     }
-    button { padding: 10px 16px; margin-top: 10px; font-size: 16px; }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      padding: 16px;
+      font-family: system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+
+    .app {
+      max-width: 1120px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .top-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    h1 { margin: 0; font-size: 1.3rem; }
+    h2 { margin: 0 0 8px 0; font-size: 1.05rem; }
+
+    .status { font-size: 0.9rem; color: var(--muted); }
+
+    .progress-wrap {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .progress-header {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.9rem;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .progress-bar {
+      width: 100%;
+      height: 12px;
+      background: #0b0e14;
+      border-radius: 999px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--accent), var(--ok));
+      transition: width 0.2s ease;
+    }
+
+    .letters-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      font-size: 0.78rem;
+    }
+
+    .letter-chip {
+      padding: 2px 7px;
+      border-radius: 6px;
+      background: var(--panel-2);
+      color: var(--muted);
+      border: 1px solid var(--border);
+    }
+
+    .letter-chip.done {
+      background: rgba(34, 197, 94, 0.16);
+      border-color: var(--ok);
+      color: #dcfce7;
+      font-weight: 600;
+    }
+
+    .grid-main {
+      display: grid;
+      grid-template-columns: 290px 1fr;
+      gap: 14px;
+      align-items: start;
+    }
+
+    @media (max-width: 860px) {
+      .grid-main { grid-template-columns: 1fr; }
+    }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+    }
+
+    .sentence-list {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      max-height: 430px;
+      overflow-y: auto;
+    }
+
+    .sentence-item {
+      text-align: left;
+      width: 100%;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 8px;
+      padding: 8px 10px;
+      cursor: pointer;
+      font-size: 0.86rem;
+      line-height: 1.35;
+    }
+
+    .sentence-item.active {
+      border-color: var(--accent);
+      background: rgba(59, 130, 246, 0.18);
+    }
+
+    .sentence-item.completed::after {
+      content: " ✓";
+      color: var(--ok);
+      font-weight: 700;
+    }
+
+    .prompt-box {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      margin-bottom: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .prompt-text {
+      font-size: 1rem;
+      font-weight: 600;
+    }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding: 10px;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+
+    .group {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    button {
+      border: 1px solid var(--border);
+      background: #263042;
+      color: var(--text);
+      padding: 8px 12px;
+      border-radius: 8px;
+      font-size: 0.88rem;
+      cursor: pointer;
+    }
+
+    button:active { transform: scale(0.98); }
+
+    button.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+
+    button.success {
+      background: #15803d;
+      border-color: #22c55e;
+      color: #fff;
+    }
+
+    .color-dot {
+      width: 24px;
+      height: 24px;
+      padding: 0;
+      border-radius: 50%;
+      border: 2px solid transparent;
+    }
+
+    .color-dot.active {
+      border-color: #ffffff;
+      box-shadow: 0 0 0 2px var(--accent);
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 360px;
+      background: var(--canvas-bg);
+      border: 2px solid var(--border);
+      border-radius: 10px;
+      touch-action: none;
+    }
+
+    .target-area {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    textarea.input-box, textarea.output-box {
+      width: 100%;
+      padding: 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--panel-2);
+      color: #e2e8f0;
+      font-family: inherit;
+      font-size: 0.92rem;
+    }
+
+    textarea.input-box { min-height: 92px; }
+    textarea.output-box {
+      min-height: 110px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.8rem;
+    }
+
+    .presets {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
   </style>
 </head>
 <body>
-  <h2>Schreibfeld (nur Stift)</h2>
-  <canvas id="pad"></canvas><br />
-  <button id="clearBtn">Löschen</button>
-  <button id="logBtn">Punkte ausgeben</button>
+  <div class="app">
+    <div class="top-bar">
+      <h1>Handschrift-Studio für Roboterarm</h1>
+      <div class="status" id="stats">Striche: 0 | Punkte: 0</div>
+    </div>
+
+    <div class="progress-wrap">
+      <div class="progress-header">
+        <strong id="progressLabel">Kalibrierungs-Fortschritt: 0 / 6 Sätze (0%)</strong>
+        <span class="status" id="coverageLabel">Erkannte Buchstaben: 0 / 30</span>
+      </div>
+      <div class="progress-bar">
+        <div class="progress-fill" id="progressFill"></div>
+      </div>
+      <div class="letters-grid" id="lettersGrid"></div>
+    </div>
+
+    <div class="grid-main">
+      <div class="card">
+        <h2>1. Kalibrierungs-Sätze</h2>
+        <div class="status" style="margin-bottom:8px;">
+          Schreibe jeden kurzen Satz auf das Feld und speichere ihn, damit Buchstaben & Übergänge abgedeckt sind.
+        </div>
+        <div class="sentence-list" id="sentenceList"></div>
+      </div>
+
+      <div class="card">
+        <div class="prompt-box">
+          <div>
+            <div class="status">Aktueller Satz zum Schreiben:</div>
+            <div class="prompt-text" id="activeSentenceText">–</div>
+          </div>
+          <div class="group">
+            <button id="saveSampleBtn" class="success">Satz speichern</button>
+            <button id="nextSentenceBtn">Nächster Satz →</button>
+          </div>
+        </div>
+
+        <div class="toolbar">
+          <div class="group">
+            <button id="penBtn" class="active">Stift</button>
+            <button id="eraserBtn">Radiergummi</button>
+          </div>
+
+          <div class="group">
+            <button class="color-dot active" data-color="#0f172a" style="background:#0f172a;" title="Schwarz"></button>
+            <button class="color-dot" data-color="#1d4ed8" style="background:#1d4ed8;" title="Blau"></button>
+            <button class="color-dot" data-color="#dc2626" style="background:#dc2626;" title="Rot"></button>
+          </div>
+
+          <div class="group">
+            <button class="size-btn" data-scale="0.7">Fein</button>
+            <button class="size-btn active" data-scale="1">Mittel</button>
+            <button class="size-btn" data-scale="1.6">Dick</button>
+          </div>
+
+          <div class="group">
+            <button id="guidesBtn" class="active">Hilfslinien</button>
+            <button id="undoBtn">Rückgängig</button>
+            <button id="clearBtn">Löschen</button>
+          </div>
+        </div>
+
+        <canvas id="pad"></canvas>
+      </div>
+    </div>
+
+    <div class="card target-area">
+      <h2>2. Finale Sätze, die der Roboterarm schreiben soll</h2>
+      <div class="status">
+        Trage hier die Sätze ein (einen pro Zeile), die der Roboterarm am Ende in deiner Handschrift schreiben soll.
+      </div>
+      <div class="presets">
+        <button type="button" class="preset-btn" data-text="Hallo Jugend forscht!&#10;Unser Arm schreibt mit Stift.&#10;Präzise bis zum letzten Strich.">3 Demo-Sätze einfügen</button>
+        <button type="button" class="preset-btn" data-text="Testlauf 1: Gerade und Kurve.&#10;Testlauf 2: Schwungvolle Buchstaben.">2 Test-Sätze einfügen</button>
+      </div>
+      <textarea id="targetSentences" class="input-box" placeholder="Hier die finalen Sätze für den Roboterarm eingeben...">Hallo Jugend forscht!
+Unser Roboterarm schreibt eigene Handschrift.
+Präzision in jeder Kurve.</textarea>
+
+      <div class="group" style="margin-top:4px;">
+        <button id="exportBtn">Punkte & Sätze ausgeben</button>
+        <button id="copyBtn">JSON kopieren</button>
+      </div>
+
+      <textarea id="jsonOut" class="output-box" placeholder="Hier erscheinen Kalibrierungs-Samples + Ziel-Sätze als JSON..."></textarea>
+    </div>
+  </div>
 
   <script>
+    const CALIBRATION_SENTENCES = [
+      "Victor jagt zwölf Boxkämpfer quer über den großen Sylter Deich.",
+      "Franz jagt im komplett verwahrlosten Taxi quer durch Bayern.",
+      "Schöne Schwünge, feine Bögen und klare Linien üben.",
+      "Der Roboterarm fährt ruhig von links nach rechts.",
+      "Jeder Buchstabe sitzt sauber auf der Grundlinie.",
+      "Zum Schluss noch Zahlen 0123456789 und Satzzeichen!?"
+    ];
+
+    const ALL_LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÜß".split("");
+
     const canvas = document.getElementById("pad");
     const ctx = canvas.getContext("2d");
+    const statsEl = document.getElementById("stats");
+    const jsonOut = document.getElementById("jsonOut");
+    const sentenceListEl = document.getElementById("sentenceList");
+    const activeSentenceTextEl = document.getElementById("activeSentenceText");
+    const progressLabelEl = document.getElementById("progressLabel");
+    const coverageLabelEl = document.getElementById("coverageLabel");
+    const progressFillEl = document.getElementById("progressFill");
+    const lettersGridEl = document.getElementById("lettersGrid");
+    const targetSentencesEl = document.getElementById("targetSentences");
 
-    function resizeCanvas() {
-      const rect = canvas.getBoundingClientRect();
-      canvas.width = rect.width;
-      canvas.height = rect.height;
-      ctx.lineCap = "round";
-      ctx.lineJoin = "round";
-    }
-    resizeCanvas();
-    window.addEventListener("resize", resizeCanvas);
+    const penBtn = document.getElementById("penBtn");
+    const eraserBtn = document.getElementById("eraserBtn");
+    const guidesBtn = document.getElementById("guidesBtn");
+    const undoBtn = document.getElementById("undoBtn");
+    const clearBtn = document.getElementById("clearBtn");
+    const exportBtn = document.getElementById("exportBtn");
+    const copyBtn = document.getElementById("copyBtn");
+    const saveSampleBtn = document.getElementById("saveSampleBtn");
+    const nextSentenceBtn = document.getElementById("nextSentenceBtn");
+
+    let mode = "pen";
+    let currentColor = "#0f172a";
+    let sizeScale = 1;
+    let showGuides = true;
+    let activeSentenceIdx = 0;
 
     let strokes = [];
     let currentStroke = null;
+    let isErasing = false;
+    let savedSamples = {}; // index -> { sentence, width, height, strokes }
+
+    function renderLettersGrid() {
+      lettersGridEl.innerHTML = "";
+      const covered = new Set();
+
+      Object.keys(savedSamples).forEach((idxStr) => {
+        const txt = (CALIBRATION_SENTENCES[Number(idxStr)] || "").toUpperCase();
+        for (const ch of txt) {
+          if (ALL_LETTERS.includes(ch)) covered.add(ch);
+        }
+      });
+
+      ALL_LETTERS.forEach((ch) => {
+        const chip = document.createElement("span");
+        chip.className = "letter-chip" + (covered.has(ch) ? " done" : "");
+        chip.textContent = ch;
+        lettersGridEl.appendChild(chip);
+      });
+
+      coverageLabelEl.textContent = `Abgedeckte Buchstaben: ${covered.size} / ${ALL_LETTERS.length}`;
+    }
+
+    function updateProgress() {
+      const doneCount = Object.keys(savedSamples).length;
+      const total = CALIBRATION_SENTENCES.length;
+      const pct = Math.round((doneCount / total) * 100);
+      progressFillEl.style.width = `${pct}%`;
+      progressLabelEl.textContent = `Kalibrierungs-Fortschritt: ${doneCount} / ${total} Sätze (${pct}%)`;
+      renderLettersGrid();
+    }
+
+    function renderSentenceMenu() {
+      sentenceListEl.innerHTML = "";
+      CALIBRATION_SENTENCES.forEach((sentence, idx) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "sentence-item" +
+          (idx === activeSentenceIdx ? " active" : "") +
+          (savedSamples[idx] ? " completed" : "");
+        btn.textContent = `${idx + 1}. ${sentence}`;
+        btn.addEventListener("click", () => {
+          activeSentenceIdx = idx;
+          activeSentenceTextEl.textContent = sentence;
+          renderSentenceMenu();
+        });
+        sentenceListEl.appendChild(btn);
+      });
+      activeSentenceTextEl.textContent = CALIBRATION_SENTENCES[activeSentenceIdx];
+    }
+
+    function updateStats() {
+      const totalPoints = strokes.reduce((sum, s) => sum + s.points.length, 0);
+      statsEl.textContent = `Striche: ${strokes.length} | Punkte: ${totalPoints}`;
+    }
+
+    function drawGuides() {
+      if (!showGuides) return;
+      ctx.save();
+      ctx.strokeStyle = "rgba(59, 130, 246, 0.22)";
+      ctx.setLineDash([6, 6]);
+      ctx.lineWidth = 1;
+
+      const topLine = canvas.height * 0.28;
+      const midLine = canvas.height * 0.52;
+      const baseLine = canvas.height * 0.78;
+
+      [topLine, midLine, baseLine].forEach((y) => {
+        ctx.beginPath();
+        ctx.moveTo(16, y);
+        ctx.lineTo(canvas.width - 16, y);
+        ctx.stroke();
+      });
+      ctx.restore();
+    }
+
+    function redraw() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      drawGuides();
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+
+      for (const stroke of strokes) {
+        const pts = stroke.points;
+        if (!pts.length) continue;
+
+        ctx.strokeStyle = stroke.color;
+        if (pts.length === 1) {
+          ctx.fillStyle = stroke.color;
+          ctx.beginPath();
+          ctx.arc(pts[0].x, pts[0].y, Math.max(1.5, pts[0].p * 3 * stroke.scale), 0, Math.PI * 2);
+          ctx.fill();
+          continue;
+        }
+
+        for (let i = 1; i < pts.length; i++) {
+          ctx.beginPath();
+          ctx.lineWidth = Math.max(1.5, pts[i].p * 4 * stroke.scale);
+          ctx.moveTo(pts[i - 1].x, pts[i - 1].y);
+          ctx.lineTo(pts[i].x, pts[i].y);
+          ctx.stroke();
+        }
+      }
+      updateStats();
+    }
+
+    function resizeCanvas() {
+      const rect = canvas.getBoundingClientRect();
+      canvas.width = Math.max(1, Math.floor(rect.width));
+      canvas.height = Math.max(1, Math.floor(rect.height));
+      redraw();
+    }
+
+    resizeCanvas();
+    window.addEventListener("resize", resizeCanvas);
+
+    function getPoint(e) {
+      const rect = canvas.getBoundingClientRect();
+      return {
+        x: e.clientX - rect.left,
+        y: e.clientY - rect.top,
+        p: e.pressure && e.pressure > 0 ? e.pressure : 0.5
+      };
+    }
+
+    function eraseAt(pt) {
+      const radius = 18 * sizeScale;
+      const rSq = radius * radius;
+      const nextStrokes = [];
+
+      for (const stroke of strokes) {
+        let segment = [];
+        for (const p of stroke.points) {
+          const dx = p.x - pt.x;
+          const dy = p.y - pt.y;
+          if (dx * dx + dy * dy <= rSq) {
+            if (segment.length > 0) {
+              nextStrokes.push({ ...stroke, points: segment });
+              segment = [];
+            }
+          } else {
+            segment.push(p);
+          }
+        }
+        if (segment.length > 0) {
+          nextStrokes.push({ ...stroke, points: segment });
+        }
+      }
+
+      strokes = nextStrokes;
+      redraw();
+    }
 
     canvas.addEventListener("pointerdown", (e) => {
-      if (e.pointerType !== "pen") return; // Hand/Finger ignorieren
+      if (e.pointerType !== "pen") return;
       canvas.setPointerCapture(e.pointerId);
-      const rect = canvas.getBoundingClientRect();
-      const pt = { x: e.clientX - rect.left, y: e.clientY - rect.top, p: e.pressure || 0.5 };
-      currentStroke = [pt];
-      strokes.push(currentStroke);
+      const pt = getPoint(e);
 
-      ctx.beginPath();
-      ctx.moveTo(pt.x, pt.y);
+      if (mode === "eraser") {
+        isErasing = true;
+        eraseAt(pt);
+        return;
+      }
+
+      currentStroke = {
+        color: currentColor,
+        scale: sizeScale,
+        points: [pt]
+      };
+      strokes.push(currentStroke);
+      redraw();
     });
 
     canvas.addEventListener("pointermove", (e) => {
-      if (e.pointerType !== "pen" || !currentStroke) return;
-      const rect = canvas.getBoundingClientRect();
-      const pt = { x: e.clientX - rect.left, y: e.clientY - rect.top, p: e.pressure || 0.5 };
-      currentStroke.push(pt);
+      if (e.pointerType !== "pen") return;
+      const pt = getPoint(e);
 
-      ctx.lineWidth = Math.max(1.5, pt.p * 4);
-      ctx.lineTo(pt.x, pt.y);
-      ctx.stroke();
+      if (mode === "eraser" && isErasing) {
+        eraseAt(pt);
+        return;
+      }
+
+      if (!currentStroke) return;
+      currentStroke.points.push(pt);
+      redraw();
     });
 
-    function endStroke(e) {
+    function finishPointer(e) {
       if (e.pointerType !== "pen") return;
       currentStroke = null;
+      isErasing = false;
     }
 
-    canvas.addEventListener("pointerup", endStroke);
-    canvas.addEventListener("pointercancel", endStroke);
+    canvas.addEventListener("pointerup", finishPointer);
+    canvas.addEventListener("pointercancel", finishPointer);
 
-    document.getElementById("clearBtn").addEventListener("click", () => {
+    penBtn.addEventListener("click", () => {
+      mode = "pen";
+      penBtn.classList.add("active");
+      eraserBtn.classList.remove("active");
+    });
+
+    eraserBtn.addEventListener("click", () => {
+      mode = "eraser";
+      eraserBtn.classList.add("active");
+      penBtn.classList.remove("active");
+    });
+
+    guidesBtn.addEventListener("click", () => {
+      showGuides = !showGuides;
+      guidesBtn.classList.toggle("active", showGuides);
+      redraw();
+    });
+
+    document.querySelectorAll(".color-dot").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        currentColor = btn.dataset.color;
+        document.querySelectorAll(".color-dot").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        if (mode === "eraser") penBtn.click();
+      });
+    });
+
+    document.querySelectorAll(".size-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        sizeScale = parseFloat(btn.dataset.scale);
+        document.querySelectorAll(".size-btn").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+      });
+    });
+
+    function undoStroke() {
+      strokes.pop();
+      redraw();
+    }
+
+    undoBtn.addEventListener("click", undoStroke);
+
+    document.addEventListener("keydown", (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") {
+        if (document.activeElement.tagName !== "TEXTAREA") {
+          e.preventDefault();
+          undoStroke();
+        }
+      }
+    });
+
+    clearBtn.addEventListener("click", () => {
       strokes = [];
       currentStroke = null;
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      redraw();
     });
 
-    document.getElementById("logBtn").addEventListener("click", () => {
-      console.log("Gespeicherte Striche:", JSON.stringify(strokes));
-      alert(`Striche gespeichert: ${strokes.length}`);
+    saveSampleBtn.addEventListener("click", () => {
+      if (!strokes.length) {
+        alert("Bitte erst mit dem Stift in das Feld schreiben.");
+        return;
+      }
+      savedSamples[activeSentenceIdx] = {
+        sentence: CALIBRATION_SENTENCES[activeSentenceIdx],
+        width: canvas.width,
+        height: canvas.height,
+        strokes: JSON.parse(JSON.stringify(strokes))
+      };
+      updateProgress();
+      renderSentenceMenu();
+      strokes = [];
+      currentStroke = null;
+      redraw();
     });
+
+    nextSentenceBtn.addEventListener("click", () => {
+      activeSentenceIdx = (activeSentenceIdx + 1) % CALIBRATION_SENTENCES.length;
+      renderSentenceMenu();
+    });
+
+    document.querySelectorAll(".preset-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        targetSentencesEl.value = btn.dataset.text;
+      });
+    });
+
+    function buildPayload() {
+      const targetSentences = targetSentencesEl.value
+        .split("\n")
+        .map((line) => line.trim())
+        .filter(Boolean);
+
+      return JSON.stringify({
+        canvas: { width: canvas.width, height: canvas.height },
+        currentStrokes: strokes,
+        calibrationSamples: Object.values(savedSamples),
+        targetSentences
+      });
+    }
+
+    exportBtn.addEventListener("click", () => {
+      const payload = buildPayload();
+      jsonOut.value = payload;
+      console.log("Export:", payload);
+      alert(`Gespeicherte Kalibrierungs-Sätze: ${Object.keys(savedSamples).length} | Aktuelle Striche: ${strokes.length}`);
+    });
+
+    copyBtn.addEventListener("click", async () => {
+      const payload = buildPayload();
+      jsonOut.value = payload;
+      try {
+        await navigator.clipboard.writeText(payload);
+        alert("JSON in die Zwischenablage kopiert!");
+      } catch {
+        jsonOut.select();
+        alert("JSON unten markiert – bitte manuell kopieren.");
+      }
+    });
+
+    renderSentenceMenu();
+    updateProgress();
   </script>
 </body>
 </html>
