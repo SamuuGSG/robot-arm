@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Handschrift-Pad</title>
+  <style>
+    body { font-family: sans-serif; margin: 16px; }
+    canvas {
+      border: 2px solid #333;
+      border-radius: 8px;
+      width: 100%;
+      max-width: 900px;
+      height: 420px;
+      touch-action: none; /* verhindert Scrollen/Zoomen beim Schreiben */
+      background: #fff;
+    }
+    button { padding: 10px 16px; margin-top: 10px; font-size: 16px; }
+  </style>
+</head>
+<body>
+  <h2>Schreibfeld (nur Stift)</h2>
+  <canvas id="pad"></canvas><br />
+  <button id="clearBtn">Löschen</button>
+  <button id="logBtn">Punkte ausgeben</button>
+
+  <script>
+    const canvas = document.getElementById("pad");
+    const ctx = canvas.getContext("2d");
+
+    function resizeCanvas() {
+      const rect = canvas.getBoundingClientRect();
+      canvas.width = rect.width;
+      canvas.height = rect.height;
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+    }
+    resizeCanvas();
+    window.addEventListener("resize", resizeCanvas);
+
+    let strokes = [];
+    let currentStroke = null;
+
+    canvas.addEventListener("pointerdown", (e) => {
+      if (e.pointerType !== "pen") return; // Hand/Finger ignorieren
+      canvas.setPointerCapture(e.pointerId);
+      const rect = canvas.getBoundingClientRect();
+      const pt = { x: e.clientX - rect.left, y: e.clientY - rect.top, p: e.pressure || 0.5 };
+      currentStroke = [pt];
+      strokes.push(currentStroke);
+
+      ctx.beginPath();
+      ctx.moveTo(pt.x, pt.y);
+    });
+
+    canvas.addEventListener("pointermove", (e) => {
+      if (e.pointerType !== "pen" || !currentStroke) return;
+      const rect = canvas.getBoundingClientRect();
+      const pt = { x: e.clientX - rect.left, y: e.clientY - rect.top, p: e.pressure || 0.5 };
+      currentStroke.push(pt);
+
+      ctx.lineWidth = Math.max(1.5, pt.p * 4);
+      ctx.lineTo(pt.x, pt.y);
+      ctx.stroke();
+    });
+
+    function endStroke(e) {
+      if (e.pointerType !== "pen") return;
+      currentStroke = null;
+    }
+
+    canvas.addEventListener("pointerup", endStroke);
+    canvas.addEventListener("pointercancel", endStroke);
+
+    document.getElementById("clearBtn").addEventListener("click", () => {
+      strokes = [];
+      currentStroke = null;
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+    });
+
+    document.getElementById("logBtn").addEventListener("click", () => {
+      console.log("Gespeicherte Striche:", JSON.stringify(strokes));
+      alert(`Striche gespeichert: ${strokes.length}`);
+    });
+  </script>
+</body>
+</html>
